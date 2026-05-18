@@ -11,7 +11,7 @@ editor_options:
 knitr::opts_chunk$set(echo = FALSE,
                       warning = FALSE,
                       message = FALSE,
-                      fig.height = 8,
+                      fig.height = 12,
                       fig.width = 12)
 ```
 
@@ -67,8 +67,7 @@ Num_all <- rbind(Num_EPO, Num_SEPO, Num_Sof10S, Num_Overlap)
 ```{r get number ratio}
 Num_Ratio <- Num_all %>%
   group_by(Flag, Year) %>%
-  mutate(Ratio_n = Num / max(Num),
-         Ratio2_n = ifelse(is.nan(Ratio_n), 0, Ratio_n)) %>%
+  mutate(Ratio_n = Num / max(Num)) %>%
   filter(Area != "EPO")
 ```
 
@@ -117,19 +116,16 @@ Weight_all <- rbind(Weight_EPO, Weight_SEPO, Weight_Sof10S, Weight_Overlap)
 ```{r get weight ratio}
 Weight_Ratio <- Weight_all %>%
   group_by(Flag, Year) %>%
-  mutate(Ratio_w = Weight / max(Weight),
-         Ratio2_w = ifelse(is.nan(Ratio_w), 0, Ratio_w)) %>%
+  mutate(Ratio_w = Weight / max(Weight)) %>%
   filter(Area != "EPO")
 ```
 
 ```{r combine ratio}
 Total_Ratio <- left_join(Num_Ratio, Weight_Ratio) %>%
   mutate(Ratio = ifelse(is.nan(Ratio_w) == FALSE,
-                        ifelse(Ratio2_w > 0,
                                Ratio_w, # only 5by5 weight is available
-                               Ratio_n), # use 5by5 number because weight ratio is not available
-                        Ratio_n), # 5by5 number
-         Ratio2 = ifelse(is.nan(Ratio) | is.na(Ratio), 0, Ratio)) 
+                               Ratio_n) # use 5by5 number because weight ratio is not available
+                     )
 ```
 
 ```{r load the FSR catch from Joydelee}
@@ -145,7 +141,9 @@ FSR_1 <- FSR %>%
 
 FSR_1_area <- left_join(FSR_1, Total_Ratio) %>%
   filter(Area != "EPO") %>%
-  mutate(Catch_mt_area = as.numeric(Catch_mt) * Ratio2)
+  mutate(Catch_mt_area = ifelse(as.numeric(Catch_mt) == 0,
+                                0,
+                                as.numeric(Catch_mt) * Ratio))
 
 FSR_1_area_table <- FSR_1_area %>%
   select(Year, Flag, Area, Catch_mt_area) %>%
@@ -259,7 +257,7 @@ Table 1. Annual albacore catch (mt) in the south eastern Pacific Ocean by year a
 Table1 <- FSR_all_table %>%
   mutate(Total = CHN + JPN + KOR + TWN + VUT + PYF + Other) %>%
   filter(Area == "SEPO")
-kable(Table1[,c(1,3:10)], caption = "Table1")
+kable(Table1[,c(1,3:10)])
 ```
 
 \newpage
@@ -270,7 +268,7 @@ Table 2. Annual albacore catch (mt) in the eastern Pacific Ocean south of 10S by
 Table2 <- FSR_all_table %>%
   mutate(Total = CHN + JPN + KOR + TWN + VUT + PYF + Other) %>%
   filter(Area == "Sof10S")
-kable(Table2[,c(1,3:10)], caption = "Table2")
+kable(Table2[,c(1,3:10)])
 ```
 
 \newpage
@@ -281,7 +279,7 @@ Table 3. Annual albacore catch (mt) in the IATTC-WCPFC overlap area by year and 
 Table3 <- FSR_all_table %>%
   mutate(Total = CHN + JPN + KOR + TWN + VUT + PYF + Other) %>%
   filter(Area == "Overlap")
-kable(Table3[,c(1,3:10)], caption = "Table3")
+kable(Table3[,c(1,3:10)])
 ```
 
 \newpage
@@ -292,7 +290,7 @@ Table 4. Annual longline effort (1,000 hooks) in the south eastern Pacific Ocean
 Table4 <- Hooks_all_table %>%
   mutate(Total = CHN + JPN + KOR + TWN + VUT + PYF) %>%
   filter(Area == "SEPO")
-kable(Table4[,c(1,3:9)], caption = "Table4")
+kable(Table4[,c(1,3:9)])
 ```
 
 \newpage
@@ -303,7 +301,7 @@ Table 5. Annual longline effort (1,000 hooks) in the eastern Pacific Ocean south
 Table5 <- Hooks_all_table %>%
   mutate(Total = CHN + JPN + KOR + TWN + VUT + PYF) %>%
   filter(Area == "Sof10S")
-kable(Table5[,c(1,3:9)], caption = "Table5")
+kable(Table5[,c(1,3:9)])
 ```
 
 \newpage
@@ -314,7 +312,7 @@ Table 6. Annual longline effort (1,000 hooks) in the IATTC-WCPFC overlap area by
 Table6 <- Hooks_all_table %>%
   mutate(Total = CHN + JPN + KOR + TWN + VUT + PYF) %>%
   filter(Area == "Overlap")
-kable(Table6[,c(1,3:9)], caption = "Table6")
+kable(Table6[,c(1,3:9)])
 ```
 
 \newpage

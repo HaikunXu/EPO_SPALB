@@ -1,0 +1,361 @@
+---
+title: "SPALB-SAC-INF"
+author: "Haikun Xu and Joydelee Marrow"
+date: "`r Sys.Date()`"
+output: word_document
+editor_options: 
+  chunk_output_type: console
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE,
+                      warning = FALSE,
+                      message = FALSE,
+                      fig.height = 12,
+                      fig.width = 12)
+```
+
+```{r}
+library(tidyverse)
+library(knitr)
+```
+
+```{r Total number of ALB catch}
+data <- read.csv("D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/PublicLLTunaBillfishNum.csv") # downloaded on April 2026
+
+# South EPO
+Num_SEPO <- data %>%
+  filter(Year >= 1981, LatC5 < 0) %>%
+  group_by(Year, Flag) %>%
+  summarise(ALBn = sum(ALBn)) %>%
+  spread(Flag, ALBn, fill = 0) %>%
+  gather(2:10, key = "Flag", value = "Num") %>%
+  mutate(Area = "SEPO")
+
+# South of 10S
+Num_Sof10S <- data %>%
+  filter(Year >= 1981, LatC5 < -10) %>%
+  group_by(Year, Flag) %>%
+  summarise(ALBn = sum(ALBn)) %>%
+  spread(Flag, ALBn, fill = 0) %>%
+  gather(2:10, key = "Flag", value = "Num") %>%
+  mutate(Area = "Sof10S")
+
+# Overlap area
+Num_Overlap <- data %>%
+  filter(Year >= 1981, LatC5 < -5, LonC5 < - 130) %>%
+  group_by(Year, Flag) %>%
+  summarise(ALBn = sum(ALBn)) %>%
+  spread(Flag, ALBn, fill = 0) %>%
+  gather(2:10, key = "Flag", value = "Num") %>%
+  mutate(Area = "Overlap")
+
+Num_all <- rbind(Num_SEPO, Num_Sof10S, Num_Overlap)
+```
+
+```{r get number ratio}
+Num_Ratio <- Num_all %>%
+  group_by(Flag, Year) %>%
+  mutate(Ratio_n = Num / max(Num))
+```
+
+```{r Total mt of ALB catch}
+data <- read.csv("D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/PublicLLTunaBillfishMt.csv") # downloaded on April 2026
+
+# South EPO
+Weight_SEPO <- data %>%
+  filter(Year >= 1981, LatC5 < 0) %>%
+  group_by(Year, Flag) %>%
+  summarise(ALBw = sum(ALBmt)) %>%
+  spread(Flag, ALBw, fill = 0) %>%
+  gather(2:10, key = "Flag", value = "Weight") %>%
+  mutate(Area = "SEPO")
+
+# South of 10S
+Weight_Sof10S <- data %>%
+  filter(Year >= 1981, LatC5 < -10) %>%
+  group_by(Year, Flag) %>%
+  summarise(ALBw = sum(ALBmt)) %>%
+  spread(Flag, ALBw, fill = 0) %>%
+  gather(2:10, key = "Flag", value = "Weight") %>%
+  mutate(Area = "Sof10S")
+
+# Overlap area
+Weight_Overlap <- data %>%
+  filter(Year >= 1981, LatC5 < -5, LonC5 < - 130) %>%
+  group_by(Year, Flag) %>%
+  summarise(ALBw = sum(ALBmt)) %>%
+  spread(Flag, ALBw, fill = 0) %>%
+  gather(2:10, key = "Flag", value = "Weight") %>%
+  mutate(Area = "Overlap")
+
+Weight_all <- rbind(Weight_SEPO, Weight_Sof10S, Weight_Overlap)
+```
+
+```{r get weight ratio}
+Weight_Ratio <- Weight_all %>%
+  group_by(Flag, Year) %>%
+  mutate(Ratio_w = Weight / max(Weight))
+```
+
+```{r combine ratio}
+Total_Ratio <- left_join(Num_Ratio, Weight_Ratio) %>%
+  # filter(Flag %in% c("CHN", "JPN", "KOR", "PYF", "TWN", "VUT")) %>%
+  mutate(Ratio = ifelse(is.nan(Ratio_w) == FALSE,
+                               Ratio_w, # only 5by5 weight is available
+                               Ratio_n) # use 5by5 number because weight ratio is not available
+                     )
+
+ggplot(data = Total_Ratio) +
+  geom_tile(aes(x = Year, y = Flag, fill = Ratio)) +
+  facet_wrap( ~ Area, nrow = 3)
+```
+
+```{r SEPO catch in mt by CPC}
+SEPO_Flag_raw <- read.csv("D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/20260514-AlbacoreCatchesByTheEquator.csv") # this table was sent to me by Joydelee
+Flag <- read.csv("D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/Flag.csv")
+
+SEPO_Flag <- left_join(SEPO_Flag_raw, Flag) %>%
+  select(FlagAbv, GearID, Year, SEpoALB) %>%
+  group_by(FlagAbv, Year) %>%
+  summarise(SEPO = sum(SEpoALB, na.rm = TRUE)) %>%
+  spread(FlagAbv, SEPO, fill = 0)
+
+# SEPO <- SEPO_Flag_raw %>%
+#   select(FlagID, GearID, Year, SEpoALB) %>%
+#   group_by(Year) %>%
+#   summarise(Total = sum(SEpoALB, na.rm = TRUE))
+
+SEPO_Flag_Total <- SEPO_Flag %>%
+  select("Year", "CHN", "JPN", "KOR", "PYF", "TWN", "VUT", "PAN", "BLZ") %>%
+  gather(2:9, key = "Flag", value = "Catch")
+```
+
+```{r load the FSR catch from Joydelee}
+# main longline CPCs
+MainLL <- left_join(SEPO_Flag_Total, Total_Ratio) %>%
+  mutate(Ratio2 = ifelse(Catch == 0, 0, Ratio)) # if there is no catch in the SEPO, then all proportions should be 0
+
+NANs <- MainLL[which(is.na(MainLL$Ratio2)&MainLL$Area=="SEPO"),]
+
+NANs
+# some CPCs such as China for 2006 and VUT for 2000-2006 do not provide 5by5 data; I will use the next available ratio to do the allocation
+
+# CHN
+MainLL$Ratio2[which(MainLL$Flag=="CHN"&MainLL$Year==2006)] <- MainLL$Ratio2[which(MainLL$Flag=="CHN"&MainLL$Year==2007)]
+
+# VUT
+for (y in 2000:2006) {
+  MainLL$Ratio2[which(MainLL$Flag=="VUT"&MainLL$Year==y)] <- MainLL$Ratio2[which(MainLL$Flag=="VUT"&MainLL$Year==2007)]
+}
+
+# PAN
+for (y in c(2001,2003:2006)) {
+  MainLL$Ratio2[which(MainLL$Flag=="PAN"&MainLL$Year==y)] <- MainLL$Ratio2[which(MainLL$Flag=="PAN"&MainLL$Year==2007)]
+}
+for (y in c(2013:2015)) {
+  MainLL$Ratio2[which(MainLL$Flag=="PAN"&MainLL$Year==y)] <- MainLL$Ratio2[which(MainLL$Flag=="PAN"&MainLL$Year==2016)]
+}
+MainLL$Ratio2[which(MainLL$Flag=="PAN"&MainLL$Year==2021)] <- MainLL$Ratio2[which(MainLL$Flag=="PAN"&MainLL$Year==2022)]
+
+# BLZ
+for (y in c(2001:2006, 2014)) {
+  MainLL$Ratio2[which(MainLL$Flag=="BLZ"&MainLL$Year==y)] <- MainLL$Ratio2[which(MainLL$Flag=="BLZ"&MainLL$Year==2013)]
+}
+
+MainLL_Table <- MainLL %>%
+  mutate(Catch_area = Catch * Ratio2) %>%
+  select(Year, Flag, Area, Catch_area) %>%
+  spread(Flag, Catch_area)
+
+# other non-important CPCs are grouped
+Others <- SEPO_Flag %>%
+  gather(2:23, key = "Flag", value = "Catch") %>%
+  filter(!(Flag %in% c("CHN", "JPN", "KOR", "PYF", "TWN", "VUT", "PAN", "BLZ"))) %>%
+  group_by(Flag, Year) %>%
+  summarise(Total_catch = sum(Catch)) %>%
+  group_by(Flag) %>%
+  filter(sum(Total_catch) > 0)
+
+Area_definition <- # based on EEZ
+  data.frame(Flag = unique(Others$Flag),
+             Area = c("SEEPO", # CHL
+                      "Overlap", # COK
+                      "SEEPO", # COL
+                      "SEEPO", # ECU
+                      "SEEPO", #EU
+                      "SEEPO", #EU
+                      "SEEPO", # GTM
+                      "SEEPO", # HND
+                      "SEEPO", # PER
+                      "SEEPO" # USA
+                      )) 
+
+Others_area <- left_join(Others, Area_definition) %>%
+  group_by(Year, Area) %>%
+  summarise(Total_catch_mt = sum(Total_catch)) %>%
+  spread(Area, Total_catch_mt) %>%
+  mutate(SEPO = SEEPO + Overlap,
+         Sof10S = SEEPO + Overlap) %>%
+  select(1,2,4,5) %>%
+  gather(2:4, key = Area, value = other)
+
+FSR_all_table <- left_join(MainLL_Table, Others_area) %>%
+  mutate(Others = other + PAN + BLZ) %>%
+  select(Year, Area, CHN, JPN, KOR, PYF, TWN, VUT, Others)
+
+FSR_all_table[,3:9] <- round(FSR_all_table[,3:9])
+
+FSR_all <- FSR_all_table %>%
+  gather(3:9, key = Flag, value = Catch_mt_area)
+
+write.csv(FSR_all_table, file = "D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/FSR_all_table.csv", row.names = FALSE)
+```
+
+```{r Total number of hooks}
+Hooks_SEPO <- data %>%
+  filter(Year >= 1981, LatC5 < 0, Flag %in% FSR_all$Flag) %>%
+  group_by(Year, Flag) %>%
+  summarise(ALBn = sum(Hooks)) %>%
+  spread(Flag, ALBn, fill = 0) %>%
+  gather(2:7, key = "Flag", value = "Num") %>%
+  mutate(Area = "SEPO")
+
+Hooks_Sof10S <- data %>%
+  filter(Year >= 1981, LatC5 < -10, Flag %in% FSR_all$Flag) %>%
+  group_by(Year, Flag) %>%
+  summarise(ALBn = sum(Hooks)) %>%
+  spread(Flag, ALBn, fill = 0) %>%
+  gather(2:7, key = "Flag", value = "Num") %>%
+  mutate(Area = "Sof10S")
+
+Hooks_Overlap <- data %>%
+  filter(Year >= 1981, LatC5 < -5, LonC5 < - 130, Flag %in% FSR_all$Flag) %>%
+  group_by(Year, Flag) %>%
+  summarise(ALBn = sum(Hooks)) %>%
+  spread(Flag, ALBn, fill = 0) %>%
+  gather(2:7, key = "Flag", value = "Num") %>%
+  mutate(Area = "Overlap")
+
+Hooks_all <- rbind(Hooks_SEPO, Hooks_Sof10S, Hooks_Overlap)
+```
+
+```{r save and visualize the table}
+Hooks_all_table <- Hooks_all %>%
+  mutate(Num = round(Num / 1000)) %>%
+  spread(Flag, Num) %>%
+  arrange(Area, Year)
+write.csv(Hooks_all_table, file = "D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/Hooks_all_table.csv", row.names = FALSE)
+```
+
+\newpage
+
+Albacore in the south eastern Pacific Ocean (EPO) is predominantly harvested by the longline fishery. Two datasets are used to produce the tables of albacore catch and longline effort presented in this document. The first is the FSR catch dataset provided by all CPCs, including total albacore catch (mt) in the EPO by year and gear type. The second is the public-domain longline dataset provided by longline CPCs (https://www.iattc.org/en-US/Data/Public-domain), which includes 5°×5° gridded catch (in number of fish, metric tons, or both) and effort (number of hooks) by year.
+
+Based on the two available datasets, CPCs are divided into two groups: the first group – comprising China, Japan, Korea, French Polynesia, Chinese Taipei, and Vanuatu - includes those CPCs that both contributing to gridded catch and effort data and account for significant proportions of albacore catch in the south EPO. The second group encompasses the remaining CPCs, all of which contribute at most minimally to total albacore catches in the south EPO. For simplicity, all CPCs belonging to the second group are consolidated under a single flag (i.e., "Others") in the tables and figures presented in this document.
+
+CPC-specific annual albacore catch (mt) and longline effort (1,000 hooks) are summarized by year for the period 1981–2024 across three spatial domains:
+
+1.  South of the equator
+
+2.  South of 10°S
+
+3.  IATTC-WCPFC overlap area
+
+For CPCs belonging to the first group, total annual catches in the EPO (in metric tons) - extracted from the first dataset - are allocated to each spatial domain according to the proportion of albacore catch by spatial domain derived from the second dataset. Catch in metric tons is used for the allocation where available; otherwise, catch in numbers is applied. For CPCs belonging to the second group, area-specific catches are calculated based on either the proportion of albacore catch by spatial domain extracted from the second dataset where available, or the spatial domain in which the respective CPC's EEZ is located where gridded data from the second dataset are unavailable.
+
+Disclaimer: The annual total albacore catches in the south EPO (final column of Table 1) have the same values as those presented in Table A6 of the Fishery Status Report (SAC-17-01). The allocation of this total catch within the EPO (Tables 2 and 3) is dependent on CPC-specific data and the allocation rules available at the time of preparation of this document. Accordingly, Tables 2 and 3 are considered preliminary, and their values are subject to minor revision should this document require updating in the future.
+
+\newpage
+
+Table 1. Annual albacore catch (mt) in the south eastern Pacific Ocean by year and CPC.
+
+```{r Final table1}
+Table1 <- FSR_all_table %>%
+  mutate(Total = CHN + JPN + KOR + TWN + VUT + PYF + Others) %>%
+  filter(Area == "SEPO")
+kable(Table1[,c(1,3:10)])
+```
+
+\newpage
+
+Table 2. Annual albacore catch (mt) in the eastern Pacific Ocean south of 10S by year and CPC.
+
+```{r Final table2}
+Table2 <- FSR_all_table %>%
+  mutate(Total = CHN + JPN + KOR + TWN + VUT + PYF + Others) %>%
+  filter(Area == "Sof10S")
+kable(Table2[,c(1,3:10)])
+```
+
+\newpage
+
+Table 3. Annual albacore catch (mt) in the IATTC-WCPFC overlap area by year and CPC.
+
+```{r Final table3}
+Table3 <- FSR_all_table %>%
+  mutate(Total = CHN + JPN + KOR + TWN + VUT + PYF + Others) %>%
+  filter(Area == "Overlap")
+kable(Table3[,c(1,3:10)])
+```
+
+\newpage
+
+Table 4. Annual longline effort (1,000 hooks) in the south eastern Pacific Ocean by year and CPC.
+
+```{r Final table4}
+Table4 <- Hooks_all_table %>%
+  mutate(Total = CHN + JPN + KOR + TWN + VUT + PYF) %>%
+  filter(Area == "SEPO")
+kable(Table4[,c(1,3:9)])
+```
+
+\newpage
+
+Table 5. Annual longline effort (1,000 hooks) in the eastern Pacific Ocean south of 10S by year and CPC.
+
+```{r Final table5}
+Table5 <- Hooks_all_table %>%
+  mutate(Total = CHN + JPN + KOR + TWN + VUT + PYF) %>%
+  filter(Area == "Sof10S")
+kable(Table5[,c(1,3:9)])
+```
+
+\newpage
+
+Table 6. Annual longline effort (1,000 hooks) in the IATTC-WCPFC overlap area by year and CPC.
+
+```{r Final table6}
+Table6 <- Hooks_all_table %>%
+  mutate(Total = CHN + JPN + KOR + TWN + VUT + PYF) %>%
+  filter(Area == "Overlap")
+kable(Table6[,c(1,3:9)])
+```
+
+\newpage
+
+Figure 1. Annual albacore catch (mt) in the IATTC-WCPFC overlap area (top panel), south of the equator (middle panel), and south of 10S (bottom panel) in the eastern Pacific Ocean by year and CPC.
+
+```{r Figure 1}
+ggplot(data = FSR_all %>% filter(Flag != "Other")) +
+  geom_line(aes(x = Year, y = Catch_mt_area, color = Flag)) +
+  facet_wrap(~ Area, nrow = 3, scale = "free_y") +
+  ylab("Catch (mt)") +
+  xlab("") +
+  theme_bw(18)
+ggsave(file = "D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/Catch_all.png", w = 10, h = 12)
+```
+
+\newpage
+
+Figure 2. Annual longline effort (1,000 hooks) in the IATTC-WCPFC overlap area (top panel), south of the equator (middle panel), and south of 10S (bottom panel) in the eastern Pacific Ocean by year and CPC.
+
+```{r Figure 2}
+ggplot(data = Hooks_all %>% filter(Flag %in% FSR_all$Flag)) +
+  geom_line(aes(x = Year, y = Num, color = Flag)) +
+  facet_wrap(~ Area, nrow = 3, scale = "free_y") +
+  ylab("Number of hooks (1,000)") +
+  xlab("") +
+  theme_bw(18)
+ggsave(file = "D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/Effort_all.png", w = 10, h = 12)
+```
