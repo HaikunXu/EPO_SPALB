@@ -18,13 +18,14 @@ knitr::opts_chunk$set(echo = FALSE,
 ```{r}
 library(tidyverse)
 library(knitr)
+library(scatterpie)
 ```
 
 ```{r Total number of ALB catch}
-data <- read.csv("D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/PublicLLTunaBillfishNum.csv") # downloaded on April 2026
+data_Num <- read.csv("D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/PublicLLTunaBillfishNum.csv") # downloaded on April 2026
 
 # South EPO
-Num_SEPO <- data %>%
+Num_SEPO <- data_Num %>%
   filter(Year >= 1981, LatC5 < 0) %>%
   group_by(Year, Flag) %>%
   summarise(ALBn = sum(ALBn)) %>%
@@ -33,7 +34,7 @@ Num_SEPO <- data %>%
   mutate(Area = "SEPO")
 
 # South of 10S
-Num_Sof10S <- data %>%
+Num_Sof10S <- data_Num %>%
   filter(Year >= 1981, LatC5 < -10) %>%
   group_by(Year, Flag) %>%
   summarise(ALBn = sum(ALBn)) %>%
@@ -42,7 +43,7 @@ Num_Sof10S <- data %>%
   mutate(Area = "Sof10S")
 
 # Overlap area
-Num_Overlap <- data %>%
+Num_Overlap <- data_Num %>%
   filter(Year >= 1981, LatC5 < -5, LonC5 < - 130) %>%
   group_by(Year, Flag) %>%
   summarise(ALBn = sum(ALBn)) %>%
@@ -60,10 +61,10 @@ Num_Ratio <- Num_all %>%
 ```
 
 ```{r Total mt of ALB catch}
-data <- read.csv("D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/PublicLLTunaBillfishMt.csv") # downloaded on April 2026
+data_mt <- read.csv("D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/PublicLLTunaBillfishMt.csv") # downloaded on April 2026
 
 # South EPO
-Weight_SEPO <- data %>%
+Weight_SEPO <- data_mt %>%
   filter(Year >= 1981, LatC5 < 0) %>%
   group_by(Year, Flag) %>%
   summarise(ALBw = sum(ALBmt)) %>%
@@ -72,7 +73,7 @@ Weight_SEPO <- data %>%
   mutate(Area = "SEPO")
 
 # South of 10S
-Weight_Sof10S <- data %>%
+Weight_Sof10S <- data_mt %>%
   filter(Year >= 1981, LatC5 < -10) %>%
   group_by(Year, Flag) %>%
   summarise(ALBw = sum(ALBmt)) %>%
@@ -81,7 +82,7 @@ Weight_Sof10S <- data %>%
   mutate(Area = "Sof10S")
 
 # Overlap area
-Weight_Overlap <- data %>%
+Weight_Overlap <- data_mt %>%
   filter(Year >= 1981, LatC5 < -5, LonC5 < - 130) %>%
   group_by(Year, Flag) %>%
   summarise(ALBw = sum(ALBmt)) %>%
@@ -213,7 +214,7 @@ write.csv(FSR_all_table, file = "D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/FSR_
 ```
 
 ```{r Total number of hooks}
-Hooks_SEPO <- data %>%
+Hooks_SEPO <- data_Num %>%
   filter(Year >= 1981, LatC5 < 0, Flag %in% FSR_all$Flag) %>%
   group_by(Year, Flag) %>%
   summarise(ALBn = sum(Hooks)) %>%
@@ -221,7 +222,7 @@ Hooks_SEPO <- data %>%
   gather(2:7, key = "Flag", value = "Num") %>%
   mutate(Area = "SEPO")
 
-Hooks_Sof10S <- data %>%
+Hooks_Sof10S <- data_Num %>%
   filter(Year >= 1981, LatC5 < -10, Flag %in% FSR_all$Flag) %>%
   group_by(Year, Flag) %>%
   summarise(ALBn = sum(Hooks)) %>%
@@ -229,7 +230,7 @@ Hooks_Sof10S <- data %>%
   gather(2:7, key = "Flag", value = "Num") %>%
   mutate(Area = "Sof10S")
 
-Hooks_Overlap <- data %>%
+Hooks_Overlap <- data_Num %>%
   filter(Year >= 1981, LatC5 < -5, LonC5 < - 130, Flag %in% FSR_all$Flag) %>%
   group_by(Year, Flag) %>%
   summarise(ALBn = sum(Hooks)) %>%
@@ -247,24 +248,6 @@ Hooks_all_table <- Hooks_all %>%
   arrange(Area, Year)
 write.csv(Hooks_all_table, file = "D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/Hooks_all_table.csv", row.names = FALSE)
 ```
-
-\newpage
-
-Albacore in the south eastern Pacific Ocean (EPO) is predominantly harvested by the longline fishery. Two datasets are used to produce the tables of albacore catch and longline effort presented in this document. The first is the FSR catch dataset provided by all CPCs, including total albacore catch (mt) in the EPO by year and gear type. The second is the public-domain longline dataset provided by longline CPCs (https://www.iattc.org/en-US/Data/Public-domain), which includes 5°×5° gridded catch (in number of fish, metric tons, or both) and effort (number of hooks) by year.
-
-Based on the two available datasets, CPCs are divided into two groups: the first group – comprising China, Japan, Korea, French Polynesia, Chinese Taipei, and Vanuatu - includes those CPCs that both contributing to gridded catch and effort data and account for significant proportions of albacore catch in the south EPO. The second group encompasses the remaining CPCs, all of which contribute at most minimally to total albacore catches in the south EPO. For simplicity, all CPCs belonging to the second group are consolidated under a single flag (i.e., "Others") in the tables and figures presented in this document.
-
-CPC-specific annual albacore catch (mt) and longline effort (1,000 hooks) are summarized by year for the period 1981–2024 across three spatial domains:
-
-1.  South of the equator
-
-2.  South of 10°S
-
-3.  IATTC-WCPFC overlap area
-
-For CPCs belonging to the first group, total annual catches in the EPO (in metric tons) - extracted from the first dataset - are allocated to each spatial domain according to the proportion of albacore catch by spatial domain derived from the second dataset. Catch in metric tons is used for the allocation where available; otherwise, catch in numbers is applied. For CPCs belonging to the second group, area-specific catches are calculated based on either the proportion of albacore catch by spatial domain extracted from the second dataset where available, or the spatial domain in which the respective CPC's EEZ is located where gridded data from the second dataset are unavailable.
-
-Disclaimer: The annual total albacore catches in the south EPO (final column of Table 1) have the same values as those presented in Table A6 of the Fishery Status Report (SAC-17-01). The allocation of this total catch within the EPO (Tables 2 and 3) is dependent on CPC-specific data and the allocation rules available at the time of preparation of this document. Accordingly, Tables 2 and 3 are considered preliminary, and their values are subject to minor revision should this document require updating in the future.
 
 \newpage
 
@@ -358,4 +341,92 @@ ggplot(data = Hooks_all %>% filter(Flag %in% FSR_all$Flag)) +
   xlab("") +
   theme_bw(18)
 ggsave(file = "D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/Effort_all.png", w = 10, h = 12)
+```
+
+\newpage
+
+Figure 3. Spatial distribution of average albacore catch by CPC during the most recent decade (2015-2024).
+
+```{r Catch distribution}
+# catch-by-CPC map
+Catch_map <- data_Num %>%
+  select(Year, Flag, LatC5, LonC5, ALBn) %>%
+  filter(LatC5 < 0,
+         LonC5 > -150,
+         Flag %in% c("PAN", "BLZ", "ESP") == FALSE,
+         Year > 2014) %>%
+  group_by(Flag, LatC5, LonC5) %>%
+  summarise(ALB = sum(ALBn)) %>%
+  spread(Flag, ALB, fill = 0) %>%
+  mutate(Total = CHN + KOR + JPN + PYF + VUT + TWN)
+
+wmap <- map_data("world")
+Overlap <- data.frame(lon = c(-150, -130, -130), lat = c(-5, -5, -40))
+ggplot() +
+  geom_polygon(
+    data = wmap,
+    aes(long, lat, group = group),
+    fill = "black",
+    colour = "white",
+    alpha = 1,
+    lwd = 0.5
+  ) +
+  coord_quickmap(ylim = c(-40, 0), xlim = c(-150, -70)) +
+  geom_scatterpie(
+    aes(
+      x = LonC5,
+      y = LatC5,
+      r = sqrt(Total) / 450
+    ),
+    data = Catch_map,
+    legend_name = "Flag",
+    cols = c("CHN", "JPN", "KOR", "PYF", "TWN", "VUT")
+  ) +
+  ggtitle("Catch distribution (2015-2024)") +
+  geom_line(aes(x=lon, y = lat), data = Overlap, linetype = "dashed", size = 1) +
+  theme_bw(18)
+ggsave(file = "D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/Catch_distribution.png", w = 12, h = 8)
+```
+
+\newpage
+
+Figure 4. Spatial distribution of longline fishing effort by CPC during the most recent decade (2015-2024).
+
+```{r Effort distribution}
+# catch-by-CPC map
+Effort_map <- data_Num %>%
+  select(Year, Flag, LatC5, LonC5, Hooks) %>%
+  filter(LatC5 < 0,
+         LonC5 > -150,
+         Flag %in% c("PAN", "BLZ", "ESP") == FALSE,
+         Year > 2014) %>%
+  group_by(Flag, LatC5, LonC5) %>%
+  summarise(Effort = sum(Hooks)) %>%
+  spread(Flag, Effort, fill = 0) %>%
+  mutate(Total = CHN + KOR + JPN + PYF + VUT + TWN)
+
+ggplot() +
+  geom_polygon(
+    data = wmap,
+    aes(long, lat, group = group),
+    fill = "black",
+    colour = "white",
+    alpha = 1,
+    lwd = 0.5
+  ) +
+  coord_quickmap(ylim = c(-40, 0), xlim = c(-150, -70)) +
+  geom_scatterpie(
+    aes(
+      x = LonC5,
+      y = LatC5,
+      r = sqrt(Total) / 4000
+    ),
+    data = Effort_map,
+    legend_name = "Flag",
+    cols = c("CHN", "JPN", "KOR", "PYF", "TWN", "VUT")
+  ) +
+  ggtitle("Effort distribution (2015-2024)") +
+  geom_line(aes(x=lon, y = lat), data = Overlap, linetype = "dashed", size = 1) +
+  theme_bw(18)
+ggsave(file = "D:/OneDrive - IATTC/IATTC/2026/SAC17/SPALB/Effort_distribution.png", w = 12, h = 8)
 ```
